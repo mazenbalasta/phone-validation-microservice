@@ -2,73 +2,76 @@
 
 ## Description
 
-This microservice validates phone numbers using Google's phonenumbers library.
+This microservice validates a phone number using the `phonenumbers` library and returns JSON that includes:
 
-It checks:
-- Whether the number is valid
-- The country/region
-- Formats the number in E.164 format
-
-This service uses a REST API and returns JSON data.
+- `valid` (boolean)
+- `country` (string or null)
+- `formatted_number` (string or null, E.164 when requested and valid)
 
 ---
 
 ## How to Run the Microservice
 
-1. Install requirements:
-   pip install -r requirements.txt
+Install dependencies:
 
-2. Start the service:
-   python service.py
+```bash
+pip install -r requirements.txt
+```
 
-The service runs at:
-http://localhost:5003
+Start the service:
+
+```bash
+python service.py
+```
+
+Base URL:
+
+- `http://127.0.0.1:5003`
 
 ---
 
-## How to REQUEST Data
+## Communication Contract
 
-Send an HTTP POST request to:
+### How to REQUEST data
 
-**Method**: `POST`  
-**Endpoint**: `http://localhost:5003/validate`  
-**Headers**: `Content-Type: application/json`
+- **Method**: `POST`
+- **Endpoint**: `/validate`
+- **URL**: `http://127.0.0.1:5003/validate`
+- **Headers**: `Content-Type: application/json`
 
-### Required Parameters (JSON body):
+Request JSON body:
 
 - `phone_number` (string, required)
 - `country_code` (string, optional)
 - `format` (boolean, optional; defaults to `false`)
 
-### Example Request (Python):
+Example request (Python):
 
 ```python
 import requests
 
-response = requests.post(
-    "http://localhost:5003/validate",
+r = requests.post(
+    "http://127.0.0.1:5003/validate",
     json={
         "phone_number": "+15417543010",
         "country_code": "US",
         "format": True
-    }
+    },
+    timeout=5
 )
 
-print(response.json())
+print(r.status_code)
+print(r.json())
 ```
 
----
+### How to RECEIVE data
 
-## How to RECEIVE Data
+Status codes:
 
-### Status Codes
+- `200 OK`: validation result returned as JSON (even if parsing/validation fails internally)
+- `400 Bad Request`: missing required input (`phone_number`)
 
-- `200 OK`: Request processed. Response contains validation results.
-- `400 Bad Request`: Missing required input (e.g., `phone_number` not provided).
-
-### Success Response (JSON)
-
-Example:
+Success response JSON (`200`) example:
 
 ```json
 {
@@ -78,15 +81,11 @@ Example:
 }
 ```
 
-Fields:
+Notes:
 
-- `valid` (boolean): whether the number is valid
-- `formatted_number` (string or null): E.164 formatted number when `valid=true` and `format=true`; otherwise `null`
-- `country` (string or null): detected region code (e.g., `"US"`)
+- `formatted_number` is `null` unless `valid=true` AND `format=true`.
 
-### Error Response (JSON)
-
-Missing required field example (`400`):
+Missing required field (`400`) example:
 
 ```json
 {
@@ -97,21 +96,11 @@ Missing required field example (`400`):
 }
 ```
 
-Parse/validation failure example (`200`):
-
-```json
-{
-  "valid": false,
-  "formatted_number": null,
-  "country": null
-}
-```
-
-### Example Receive (Python)
+Example receive (Python):
 
 ```python
-data = response.json()
-if response.status_code == 400:
+data = r.json()
+if r.status_code == 400:
     print("Error:", data.get("error"))
 else:
     print("Valid:", data["valid"])
@@ -125,27 +114,12 @@ else:
 
 ![UML sequence diagram](diagrams/phone-validation-uml-sequence.png)
 
-<details>
-<summary>Mermaid source (editable)</summary>
+---
 
-```mermaid
-sequenceDiagram
-  participant Client as Client/Test Program
-  participant Svc as Phone Validation Microservice (Flask)
-  participant Lib as phonenumbers
+## Test Program 
 
-  Client->>Svc: POST /validate (JSON body)
-  alt phone_number missing
-    Svc-->>Client: 400 JSON (error + null fields)
-  else phone_number present
-    Svc->>Lib: parse(phone_number, country_code)
-    Svc->>Lib: is_valid_number(parsed)
-    Svc->>Lib: region_code_for_number(parsed)
-    opt valid && format==true
-      Svc->>Lib: format_number(parsed, E164)
-    end
-    Svc-->>Client: 200 JSON (valid, formatted_number?, country)
-  end
+Run:
+
+```bash
+python test_client.py
 ```
-
-</details>
