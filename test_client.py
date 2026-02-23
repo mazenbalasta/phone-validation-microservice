@@ -1,4 +1,5 @@
 import requests
+import sys
 
 URL = "http://127.0.0.1:5003/validate"
 
@@ -13,7 +14,7 @@ def main():
     print("Test client starting...")
 
     valid_payload = {
-        "phone_number": "+15417543010",
+        "phone_number": "4152691744",
         "country_code": "US",
         "format": True
     }
@@ -23,6 +24,7 @@ def main():
         send({"country_code": "US", "format": True})
     except Exception as e:
         print("Request failed:", e)
+        sys.exit(1)
 
 if __name__ == "__main__":
     main()
